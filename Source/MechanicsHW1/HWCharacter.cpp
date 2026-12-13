@@ -159,11 +159,13 @@ void AHWCharacter::ToggleTorch() {
 
 void AHWCharacter::UpdateTorch() {
     const float FuelFraction = TorchFuel / MaxTorchFuel;
+    const float BrightnessFraction = FMath::Square(FuelFraction);
     TorchLight->SetVisibility(bTorchOn);
-    TorchLight->SetIntensity(FMath::Lerp(260.0f, 1800.0f, FuelFraction));
+    TorchLight->SetIntensity(FMath::Lerp(180.0f, 1800.0f, BrightnessFraction));
     TorchLight->SetAttenuationRadius(FMath::Lerp(380.0f, 870.0f, FuelFraction));
     if (TorchMaterial) {
-        TorchMaterial->SetScalarParameterValue(TEXT("Glow"), bTorchOn ? 0.5f + 6.0f * FuelFraction : 0.03f);
+        const float Glow = bTorchOn ? FMath::Lerp(0.03f, 1.8f, BrightnessFraction) : 0.03f;
+        TorchMaterial->SetScalarParameterValue(TEXT("Glow"), Glow);
     }
 }
 
@@ -218,8 +220,11 @@ void AHWCharacter::Tick(float DeltaTime) {
     }
 
     if (GEngine && IsLocallyControlled()) {
-        GEngine->AddOnScreenDebugMessage(1, 0.0f, FColor::Green,
-            FString::Printf(TEXT("Stamina: %.0f / 100"), Stamina));
+        FString Status = FString::Printf(TEXT("Stamina: %.0f / 100"), Stamina);
+        if (!Fires.IsEmpty()) {
+            Status += FString::Printf(TEXT("\nTorch fuel: %d s"), FMath::CeilToInt(TorchFuel));
+        }
+        GEngine->AddOnScreenDebugMessage(1, 0.0f, FColor::Green, Status);
     }
 }
 
