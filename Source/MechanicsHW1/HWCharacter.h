@@ -7,6 +7,10 @@
 class UCameraComponent;
 class USpringArmComponent;
 class UInputAction;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
+class UStaticMeshComponent;
+class AHW3Fire;
 struct FInputActionValue;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInteraction);
@@ -18,6 +22,8 @@ class MECHANICSHW1_API AHWCharacter : public ACharacter {
 public:
     AHWCharacter();
     virtual void Tick(float DeltaTime) override;
+    bool IsTorchLighting(const AActor& Actor) const;
+    AHW3Fire* GetSafeFire() const;
 
     UFUNCTION(BlueprintCallable, Category="Input")
     void DoMove(float Right, float Forward);
@@ -61,6 +67,27 @@ protected:
     UInputAction* InteractAction;
 
 private:
+    UPROPERTY()
+    TObjectPtr<UInputAction> ToggleTorchAction;
+    UPROPERTY()
+    TObjectPtr<UPointLightComponent> TorchLight;
+    UPROPERTY()
+    TObjectPtr<UStaticMeshComponent> TorchHandle;
+    UPROPERTY()
+    TObjectPtr<UStaticMeshComponent> TorchTip;
+    UPROPERTY()
+    TObjectPtr<UMaterialInstanceDynamic> TorchMaterial;
+
+    TArray<TWeakObjectPtr<AHW3Fire>> Fires;
+    static constexpr float MaxTorchFuel = 45.0f;
+    float TorchFuel = MaxTorchFuel;
+    bool bTorchOn = false;
+
+    void ToggleTorch();
+    void UpdateTorch();
+    UFUNCTION()
+    void RefillTorch();
+
     float NoiseTimer = 0.0f;
     const float WalkSpeed = 500.0f;
     const float SprintSpeed = 900.0f;

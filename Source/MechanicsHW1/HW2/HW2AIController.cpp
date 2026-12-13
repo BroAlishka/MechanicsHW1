@@ -1,9 +1,11 @@
 #include "HW2AIController.h"
 #include "HW2Enemy.h"
 #include "HWCharacter.h"
+#include "HW3/HW3Fire.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AIPerceptionSystem.h"
 #include "Perception/AISense_Hearing.h"
@@ -77,11 +79,29 @@ void AHW2AIController::OnPerception(AActor* Actor, FAIStimulus Stimulus) {
 void AHW2AIController::Tick(float DeltaTime) {
     Super::Tick(DeltaTime);
     UBlackboardComponent* BlackboardComp = GetBlackboardComponent();
-    if (!BlackboardComp || !GetPawn()) return;
+    AHW2Enemy* Enemy = Cast<AHW2Enemy>(GetPawn());
+    if (!BlackboardComp || !Enemy || Enemy->IsDissolving()) return;
+
     AActor* Target = Cast<AActor>(BlackboardComp->GetValueAsObject(TEXT("TargetActor")));
-    if (Target && FVector::Dist2D(Target->GetActorLocation(), GetPawn()->GetActorLocation()) > 1400.0f) {
+    if (Target && FVector::Dist2D(Target->GetActorLocation(), Enemy->GetActorLocation()) > 1400.0f) {
         StopChasing(Target->GetActorLocation());
+        Target = nullptr;
     }
+
+    AActor* LightThreat = nullptr;
+    if (AHWCharacter* Player = Cast<AHWCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) {
+        if (Player->IsTorchLighting(*Enemy)) {
+            LightThreat = Player;
+            Enemy->ApplyTorchDamage(DeltaTime);
+            if (Enemy->IsDissolving()) return;
+        } else if (AHW3Fire* Fire = Player->GetSafeFire()) {
+            if (Target == Player || Fire->IsNear(Enemy->GetActorLocation())
+                || BlackboardComp->GetValueAsObject(TEXT("LightThreat")) == Fire) {
+                LightThreat = Fire;
+            }
+        }
+    }
+    BlackboardComp->SetValueAsObject(TEXT("LightThreat"), LightThreat);
 }
 
 void AHW2AIController::StopChasing(const FVector& LastLocation) {
